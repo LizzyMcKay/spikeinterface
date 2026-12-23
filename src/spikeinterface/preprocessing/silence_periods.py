@@ -65,7 +65,7 @@ class SilencedPeriodsRecording(BasePreprocessor):
         seed=None,
         **noise_levels_kwargs,
     ):
-        available_modes = ("zeros", "noise", "apodization")
+        available_modes = ("zeros", "noise", "apodization", "linear")
         num_seg = recording.get_num_segments()
 
         # handle backward compatibility with previous version
@@ -210,7 +210,7 @@ class SilencedPeriodsRecordingSegment(BasePreprocessorSegment):
         self.apodization_samples = apodization_samples
 
     def get_traces(self, start_frame, end_frame, channel_indices):
-        if self.mode in ("zeros", "noise"):
+        if self.mode in ("zeros", "noise", "linear"):
             margin = 0
         elif self.mode == "apodization":
             margin = self.apodization_samples
@@ -250,6 +250,12 @@ class SilencedPeriodsRecordingSegment(BasePreprocessorSegment):
                     elif self.mode == "apodization":
                         # apply a cosine taper to the saturation to create a mute function
                         mute_mask[onset:offset] = 1
+                        
+                    elif self.mode == "linear":
+                        left = traces[max(0, onset-1)]
+                        right = traces[min(traces.shape[0]-1, offset)]      
+                        traces[onset:offset, :] = np.linspace(left, right, len(traces[onset:offset])+2)[1:-1]
+                         
 
                 # For apodization, we apply the mute function including all periods to the whole trace,
                 # so that the edges of the silenced periods are smoothly tapered
